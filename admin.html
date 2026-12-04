@@ -887,10 +887,18 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
     const btnCancelarEdicaoResponsavel = document.getElementById('btnCancelarEdicaoResponsavel');
     let idResponsavelEmEdicao = null;
 
+    // O painel de controle de acesso abre e fecha pelo ícone da barra superior.
+    painelResponsaveis.style.display = 'none';
     btnToggleResponsaveis.addEventListener('click', async () => {
         const abrir = painelResponsaveis.style.display === 'none';
         painelResponsaveis.style.display = abrir ? 'block' : 'none';
         btnToggleResponsaveis.setAttribute('aria-expanded', String(abrir));
+        btnToggleResponsaveis.innerHTML = abrir
+            ? '<i class="fa-solid fa-eye-slash"></i>'
+            : '<i class="fa-solid fa-users-gear"></i>';
+        btnToggleResponsaveis.title = abrir
+            ? 'Ocultar controle de acesso'
+            : 'Controle de acesso';
         if (abrir) await carregarResponsaveisAdmin();
     });
 
