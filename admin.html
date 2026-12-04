@@ -686,9 +686,17 @@
     const inputSenhaAcesso = document.getElementById('inputSenhaAcesso');
     const btnEntrarAdmin = document.getElementById('btnEntrarAdmin');
     const authErrorMsg = document.getElementById('authErrorMsg');
+
+    // Elementos do controle de acesso: declarados antes do login para
+    // garantir que o botão seja atualizado no momento da autenticação.
+    const btnToggleResponsaveis = document.getElementById('btnToggleResponsaveis');
+    const painelResponsaveis = document.getElementById('painelResponsaveis');
+
     window.addEventListener('load', () => inputSenhaAcesso.focus());
 
     adminContainer.style.display = 'none';
+    if (btnToggleResponsaveis) btnToggleResponsaveis.style.display = 'none';
+    if (painelResponsaveis) painelResponsaveis.style.display = 'none';
 
     // ADICIONE ESTE BLOCO ABAIXO:
 // Permite fazer o login ao pressionar "Enter" no campo de senha
@@ -718,10 +726,17 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
                 document.getElementById('displayResponsavel').innerText = nomeResponsavelLogado;
                 authOverlay.style.display = 'none';
                 adminContainer.style.display = 'block';
-                // A senha 1234 identifica o responsável administrador, que recebe acesso ao CRUD.
-                if (senhaDigitada === '1234') {
-                    document.getElementById('btnToggleResponsaveis').style.display = 'flex';
+                // Somente o registro administrativo (senha reservada 1234)
+                // recebe o ícone de gerenciamento de responsáveis.
+                const acessoAdministrador = String(encontrado.senha) === '1234';
+                if (btnToggleResponsaveis) {
+                    btnToggleResponsaveis.style.display = acessoAdministrador ? 'flex' : 'none';
+                    btnToggleResponsaveis.setAttribute('aria-expanded', 'false');
+                    btnToggleResponsaveis.innerHTML = '<i class="fa-solid fa-users-gear"></i>';
+                    btnToggleResponsaveis.title = 'Controle de acesso';
                 }
+                if (painelResponsaveis) painelResponsaveis.style.display = 'none';
+
                 carregarSolicitacoes();
                 carregarEquipamentosAdmin();
             } else {
@@ -877,8 +892,6 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
     });
 
     // --- CRUD DE RESPONSÁVEIS (coleção existente: responsaveis) ---
-    const btnToggleResponsaveis = document.getElementById('btnToggleResponsaveis');
-    const painelResponsaveis = document.getElementById('painelResponsaveis');
     const formResponsavel = document.getElementById('formResponsavel');
     const nomeNovoResponsavel = document.getElementById('nomeNovoResponsavel');
     const senhaNovoResponsavel = document.getElementById('senhaNovoResponsavel');
@@ -887,20 +900,24 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
     const btnCancelarEdicaoResponsavel = document.getElementById('btnCancelarEdicaoResponsavel');
     let idResponsavelEmEdicao = null;
 
-    // O painel de controle de acesso abre e fecha pelo ícone da barra superior.
-    painelResponsaveis.style.display = 'none';
-    btnToggleResponsaveis.addEventListener('click', async () => {
-        const abrir = painelResponsaveis.style.display === 'none';
-        painelResponsaveis.style.display = abrir ? 'block' : 'none';
-        btnToggleResponsaveis.setAttribute('aria-expanded', String(abrir));
-        btnToggleResponsaveis.innerHTML = abrir
-            ? '<i class="fa-solid fa-eye-slash"></i>'
-            : '<i class="fa-solid fa-users-gear"></i>';
-        btnToggleResponsaveis.title = abrir
-            ? 'Ocultar controle de acesso'
-            : 'Controle de acesso';
-        if (abrir) await carregarResponsaveisAdmin();
-    });
+    // O ícone de controle de acesso alterna entre abrir e ocultar o painel.
+    if (btnToggleResponsaveis && painelResponsaveis) {
+        btnToggleResponsaveis.addEventListener('click', async () => {
+            const abrir = painelResponsaveis.style.display === 'none'
+                || painelResponsaveis.style.display === '';
+
+            painelResponsaveis.style.display = abrir ? 'block' : 'none';
+            btnToggleResponsaveis.setAttribute('aria-expanded', String(abrir));
+            btnToggleResponsaveis.innerHTML = abrir
+                ? '<i class="fa-solid fa-eye-slash"></i>'
+                : '<i class="fa-solid fa-users-gear"></i>';
+            btnToggleResponsaveis.title = abrir
+                ? 'Ocultar controle de acesso'
+                : 'Controle de acesso';
+
+            if (abrir) await carregarResponsaveisAdmin();
+        });
+    }
 
     function limparFormularioResponsavel() {
         idResponsavelEmEdicao = null;
