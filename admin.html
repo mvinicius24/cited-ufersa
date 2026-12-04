@@ -547,6 +547,7 @@
         </div>
         <div class="actions-menu">
             <button class="btn btn-csv btn-icone" id="btnExportarCsv" title="Exportar CSV" aria-label="Exportar CSV"><i class="fa-solid fa-file-csv"></i></button>
+            <button class="btn btn-icone" id="btnToggleRecesso" type="button" title="Mostrar controle de recesso" aria-label="Mostrar controle de recesso" aria-expanded="false" aria-controls="painelRecesso" style="background-color:#64748b;"><i class="fa-solid fa-calendar-xmark"></i></button>
             <button class="btn btn-icone" id="btnToggleEquipamentos" type="button" title="Equipamentos" aria-label="Equipamentos" aria-expanded="false" aria-controls="painelEquipamentos"><i class="fa-solid fa-screwdriver-wrench"></i></button>
             <button class="btn btn-usuarios btn-icone" id="btnToggleResponsaveis" type="button" title="Gerenciar responsáveis (acesso restrito)" aria-label="Gerenciar responsáveis" aria-expanded="false" aria-controls="painelResponsaveis" style="display:none"><i class="fa-solid fa-users-gear"></i></button>
             <button class="btn btn-refresh btn-icone" id="btnRecarregar" title="Atualizar" aria-label="Atualizar"><i class="fa-solid fa-rotate"></i></button>
@@ -573,7 +574,7 @@
     </div>
 
     <!-- Controle de recesso: bloqueio automático do formulário público -->
-    <div class="config-panel" id="painelRecesso" style="display:block;">
+    <div class="config-panel" id="painelRecesso" style="display:none;">
         <div style="width:100%;">
             <h3 style="margin:0 0 6px; color:#1e293b; font-size:16px;"><i class="fa-solid fa-calendar-xmark"></i> Controle de recesso e suspensão de solicitações</h3>
             <p style="margin:0 0 12px; color:#64748b; font-size:13px;">Configure o período. O formulário será bloqueado automaticamente na data inicial e liberado após a data final.</p>
@@ -777,6 +778,24 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
             console.error("Erro ao carregar configurações de limite:", error);
         }
     }
+
+    // --- EXIBIÇÃO DO PAINEL DE RECESSO ---
+    // Este botão apenas mostra/oculta o quadro; não ativa nem desativa o bloqueio.
+    const btnToggleRecesso = document.getElementById('btnToggleRecesso');
+    const painelRecesso = document.getElementById('painelRecesso');
+
+    btnToggleRecesso.addEventListener('click', () => {
+        const mostrar = painelRecesso.style.display === 'none';
+        painelRecesso.style.display = mostrar ? 'flex' : 'none';
+        btnToggleRecesso.setAttribute('aria-expanded', String(mostrar));
+        btnToggleRecesso.innerHTML = mostrar
+            ? '<i class="fa-solid fa-eye-slash"></i>'
+            : '<i class="fa-solid fa-calendar-xmark"></i>';
+        btnToggleRecesso.title = mostrar
+            ? 'Ocultar controle de recesso'
+            : 'Mostrar controle de recesso';
+        btnToggleRecesso.setAttribute('aria-label', btnToggleRecesso.title);
+    });
 
     // --- CONTROLE DE RECESSO (Firestore: configuracoes/recesso) ---
     const recessoAtivo = document.getElementById('recessoAtivo');
