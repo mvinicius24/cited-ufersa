@@ -334,6 +334,13 @@
         <div class="header-institution">Universidade Federal Rural do Semi-Árido — UFERSA</div>
     </div>
 
+    <div id="avisoRecesso" style="display:none; margin:20px 0; padding:24px; border:1px solid #f3d28b; border-left:5px solid #d97706; border-radius:10px; background:#fffbeb; color:#78350f; text-align:center;">
+        <div style="font-size:34px; margin-bottom:10px;" aria-hidden="true">📅</div>
+        <h2 id="tituloAvisoRecesso" style="font-size:21px; margin-bottom:12px; color:#92400e;">Recebimento de solicitações temporariamente suspenso</h2>
+        <p id="textoAvisoRecesso" style="font-size:15px; line-height:1.6; white-space:pre-line;"></p>
+        <p id="periodoAvisoRecesso" style="font-size:13px; font-weight:700; margin-top:14px;"></p>
+    </div>
+
     <div class="parte1-header">
         <div class="header-title" style="color: #172499; text-align: center;">FORMULÁRIO DO SOLICITANTE</div>       
         <div class="header-subtitle" style="text-align: center;">Solicitação de Análises e Medidas</div>
@@ -663,6 +670,55 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const form = document.getElementById('lsrxForm');
+
+  // --- CONTROLE DE RECESSO (configuracoes/recesso) ---
+  function dataLocalISO() {
+    const agora = new Date();
+    const ano = agora.getFullYear();
+    const mes = String(agora.getMonth() + 1).padStart(2, '0');
+    const dia = String(agora.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  }
+
+  async function obterConfiguracaoRecesso() {
+    const snap = await getDoc(doc(db, 'configuracoes', 'recesso'));
+    return snap.exists() ? snap.data() : { ativo: false };
+  }
+
+  function recessoEstaAtivo(config) {
+    if (!config || config.ativo !== true || !config.dataInicio || !config.dataFim) return false;
+    const hoje = dataLocalISO();
+    return hoje >= config.dataInicio && hoje <= config.dataFim;
+  }
+
+  async function atualizarAvisoRecesso() {
+    const aviso = document.getElementById('avisoRecesso');
+    try {
+      const config = await obterConfiguracaoRecesso();
+      if (recessoEstaAtivo(config)) {
+        form.style.display = 'none';
+        aviso.style.display = 'block';
+        document.getElementById('tituloAvisoRecesso').textContent = config.titulo || 'Recebimento de solicitações temporariamente suspenso';
+        document.getElementById('textoAvisoRecesso').textContent = config.mensagem || 'O recebimento de novas solicitações está temporariamente suspenso em razão do recesso dos laboratórios.';
+        const inicio = config.dataInicio.split('-').reverse().join('/');
+        const fim = config.dataFim.split('-').reverse().join('/');
+        document.getElementById('periodoAvisoRecesso').textContent = `Período: ${inicio} a ${fim}`;
+      } else {
+        form.style.display = '';
+        aviso.style.display = 'none';
+      }
+    } catch (erro) {
+      // Se não for possível consultar a configuração, não bloquear indevidamente o formulário.
+      console.error('Não foi possível verificar o período de recesso:', erro);
+      form.style.display = '';
+      aviso.style.display = 'none';
+    }
+  }
+
+  atualizarAvisoRecesso();
+  // Atualiza o aviso periodicamente caso a página permaneça aberta na virada das datas.
+  setInterval(atualizarAvisoRecesso, 60 * 1000);
+  window.addEventListener('focus', atualizarAvisoRecesso);
 
   // --- DISPONIBILIDADE DOS EQUIPAMENTOS (Firestore) ---
   const equipamentosPadrao = {
@@ -1536,6 +1592,20 @@ async function gerarPdfParaEmail(dados) {
   // --- 7. EVENTO DE ENVIO COM VALIDAÇÃO DE LIMITE DO FIREBASE ---
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    // Segunda verificação: impede envios por páginas que ficaram abertas antes do recesso.
+    try {
+      const configRecesso = await obterConfiguracaoRecesso();
+      if (recessoEstaAtivo(configRecesso)) {
+        await atualizarAvisoRecesso();
+        alert(configRecesso.mensagem || 'O recebimento de solicitações está temporariamente suspenso.');
+        return;
+      }
+    } catch (erro) {
+      console.error('Falha ao verificar o recesso antes do envio:', erro);
+      alert('Não foi possível verificar a disponibilidade do formulário. Atualize a página e tente novamente.');
+      return;
+    }
 
     // Validações básicas de campos
     const tecnicasSelecionadas = [];
