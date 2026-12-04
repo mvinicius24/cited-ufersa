@@ -572,6 +572,31 @@
         </div>
     </div>
 
+    <!-- Controle de recesso: bloqueio automático do formulário público -->
+    <div class="config-panel" id="painelRecesso" style="display:block;">
+        <div style="width:100%;">
+            <h3 style="margin:0 0 6px; color:#1e293b; font-size:16px;"><i class="fa-solid fa-calendar-xmark"></i> Controle de recesso e suspensão de solicitações</h3>
+            <p style="margin:0 0 12px; color:#64748b; font-size:13px;">Configure o período. O formulário será bloqueado automaticamente na data inicial e liberado após a data final.</p>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#334155;">
+                    <input type="checkbox" id="recessoAtivo" style="width:18px;height:18px;"> Ativar bloqueio por recesso
+                </label>
+                <span id="statusRecessoAdmin" role="status" style="font-size:12px;color:#64748b;">Carregando configuração...</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px;">
+                <div class="filter-group"><label for="recessoDataInicio">Data inicial</label><input type="date" id="recessoDataInicio"></div>
+                <div class="filter-group"><label for="recessoDataFim">Data final (inclusive)</label><input type="date" id="recessoDataFim"></div>
+                <div class="filter-group" style="grid-column:1/-1;"><label for="recessoTitulo">Título do aviso</label><input type="text" id="recessoTitulo" maxlength="140" placeholder="Recebimento de solicitações temporariamente suspenso"></div>
+                <div class="filter-group" style="grid-column:1/-1;"><label for="recessoMensagem">Mensagem apresentada aos solicitantes</label><textarea id="recessoMensagem" rows="3" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;font:13px inherit;resize:vertical;" placeholder="Informe o motivo da suspensão e a previsão de retorno."></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+                <button class="btn btn-config" type="button" id="btnSalvarRecesso"><i class="fa-solid fa-floppy-disk"></i> Salvar configuração</button>
+                <button class="btn" style="background:#64748b;" type="button" id="btnDesativarRecesso">Desativar bloqueio</button>
+                <span id="mensagemRecessoAdmin" role="status" style="font-size:13px;"></span>
+            </div>
+        </div>
+    </div>
+
     <!-- CRUD de responsáveis: exibido somente após login com a senha administrativa 1234 -->
     <div id="painelResponsaveis">
         <h3 style="color:#1e293b;font-size:16px;"><i class="fa-solid fa-users-gear"></i> Gerenciar responsáveis</h3>
@@ -737,6 +762,74 @@ inputSenhaAcesso.addEventListener('keydown', (e) => {
             console.error("Erro ao carregar configurações de limite:", error);
         }
     }
+
+    // --- CONTROLE DE RECESSO (Firestore: configuracoes/recesso) ---
+    const recessoAtivo = document.getElementById('recessoAtivo');
+    const recessoDataInicio = document.getElementById('recessoDataInicio');
+    const recessoDataFim = document.getElementById('recessoDataFim');
+    const recessoTitulo = document.getElementById('recessoTitulo');
+    const recessoMensagem = document.getElementById('recessoMensagem');
+    const statusRecessoAdmin = document.getElementById('statusRecessoAdmin');
+    const mensagemRecessoAdmin = document.getElementById('mensagemRecessoAdmin');
+
+    async function carregarConfiguracaoRecesso() {
+        try {
+            const snap = await getDoc(doc(db, 'configuracoes', 'recesso'));
+            if (snap.exists()) {
+                const dados = snap.data();
+                recessoAtivo.checked = dados.ativo === true;
+                recessoDataInicio.value = dados.dataInicio || '';
+                recessoDataFim.value = dados.dataFim || '';
+                recessoTitulo.value = dados.titulo || '';
+                recessoMensagem.value = dados.mensagem || '';
+                statusRecessoAdmin.textContent = dados.ativo === true ? 'Bloqueio habilitado (conforme as datas)' : 'Bloqueio desativado';
+            } else {
+                recessoAtivo.checked = false;
+                statusRecessoAdmin.textContent = 'Nenhum recesso configurado';
+            }
+        } catch (erro) {
+            console.error('Erro ao carregar configuração de recesso:', erro);
+            statusRecessoAdmin.textContent = 'Erro ao carregar configuração';
+        }
+    }
+
+    async function salvarConfiguracaoRecesso(desativar = false) {
+        const inicio = recessoDataInicio.value;
+        const fim = recessoDataFim.value;
+        if (!desativar && (!inicio || !fim || fim < inicio)) {
+            alert('Informe datas válidas. A data final deve ser igual ou posterior à data inicial.');
+            return;
+        }
+        const btn = document.getElementById('btnSalvarRecesso');
+        btn.disabled = true;
+        try {
+            const dados = {
+                ativo: !desativar && recessoAtivo.checked,
+                dataInicio: inicio,
+                dataFim: fim,
+                titulo: recessoTitulo.value.trim() || 'Recebimento de solicitações temporariamente suspenso',
+                mensagem: recessoMensagem.value.trim() || 'O recebimento de novas solicitações está temporariamente suspenso em razão do recesso dos laboratórios.',
+                atualizadoEm: new Date().toISOString()
+            };
+            await setDoc(doc(db, 'configuracoes', 'recesso'), dados, { merge: true });
+            statusRecessoAdmin.textContent = dados.ativo ? 'Bloqueio programado e habilitado' : 'Bloqueio desativado';
+            mensagemRecessoAdmin.style.color = '#15803d';
+            mensagemRecessoAdmin.textContent = desativar ? 'Bloqueio desativado.' : 'Configuração de recesso salva com sucesso.';
+        } catch (erro) {
+            console.error('Erro ao salvar configuração de recesso:', erro);
+            mensagemRecessoAdmin.style.color = '#b91c1c';
+            mensagemRecessoAdmin.textContent = 'Não foi possível salvar. Verifique as regras do Firestore.';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    document.getElementById('btnSalvarRecesso').addEventListener('click', () => salvarConfiguracaoRecesso(false));
+    document.getElementById('btnDesativarRecesso').addEventListener('click', () => {
+        recessoAtivo.checked = false;
+        salvarConfiguracaoRecesso(true);
+    });
+    carregarConfiguracaoRecesso();
 
     const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwA-mZl9LpikKjjoaK4GCKxvkAgwqF7JxgfOolSd3-FBrvYHKPQpGpX9DvbJ_oqe_Wp/exec";
 
