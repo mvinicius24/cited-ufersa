@@ -696,6 +696,9 @@
     try {
       const config = await obterConfiguracaoRecesso();
       if (recessoEstaAtivo(config)) {
+        // Durante o recesso, deixa visível somente o aviso.
+        document.querySelector('.institutional-header').style.display = 'none';
+        document.querySelector('.parte1-header').style.display = 'none';
         form.style.display = 'none';
         aviso.style.display = 'block';
         document.getElementById('tituloAvisoRecesso').textContent = config.titulo || 'Recebimento de solicitações temporariamente suspenso';
@@ -704,14 +707,18 @@
         const fim = config.dataFim.split('-').reverse().join('/');
         document.getElementById('periodoAvisoRecesso').textContent = `Período: ${inicio} a ${fim}`;
       } else {
-        form.style.display = '';
         aviso.style.display = 'none';
+        document.querySelector('.institutional-header').style.display = '';
+        document.querySelector('.parte1-header').style.display = '';
+        form.style.display = '';
       }
     } catch (erro) {
       // Se não for possível consultar a configuração, não bloquear indevidamente o formulário.
       console.error('Não foi possível verificar o período de recesso:', erro);
-      form.style.display = '';
       aviso.style.display = 'none';
+      document.querySelector('.institutional-header').style.display = '';
+      document.querySelector('.parte1-header').style.display = '';
+      form.style.display = '';
     }
   }
 
